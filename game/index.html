@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide &amp; Cinder — elemental lane duel</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; background: #04121f; overflow: hidden;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(1200px 700px at 50% 30%, #0b3550 0%, #062238 55%, #04121f 100%); }
+  #stage { position: relative; width: 1280px; height: 720px; flex: none; transform-origin: center center;
+    background:
+      radial-gradient(900px 420px at 50% 46%, rgba(32,160,170,.30), rgba(32,160,170,0) 70%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 14px, rgba(255,255,255,0) 14px 28px),
+      linear-gradient(180deg, #0a3a56 0%, #07304a 45%, #052740 100%);
+    border: 4px solid #d9a441; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,.65), inset 0 0 0 3px rgba(0,0,0,.35); }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 6px 18px; }
+  #topbar { height: 62px; background: linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.18));
+    border-bottom: 2px solid rgba(217,164,65,.55); }
+  #botbar { height: 58px; background: linear-gradient(0deg, rgba(0,0,0,.45), rgba(0,0,0,.15));
+    border-top: 2px solid rgba(217,164,65,.55); }
+  .who { font-size: 25px; font-weight: 900; letter-spacing: 1.5px; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  .who small { display: block; font-size: 12px; letter-spacing: 3px; color: #9fd8e8; font-weight: 800; }
+  .life { display: flex; align-items: center; gap: 6px; background: #b3122e; border: 3px solid #ffd7de;
+    border-radius: 14px; padding: 1px 16px 3px; font-size: 40px; font-weight: 900; line-height: 1;
+    box-shadow: 0 4px 0 rgba(0,0,0,.45); min-width: 128px; justify-content: center; }
+  .life .heart { font-size: 30px; }
+  .life.low { background: #ff2038; animation: pulse .7s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+  .pill { background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.35); border-radius: 999px;
+    padding: 5px 16px; font-size: 19px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; }
+  .pill b { color: #ffd75e; font-size: 23px; }
+  .spacer { flex: 1; }
+  #oppHand { display: flex; gap: 5px; align-items: center; }
+  .back { width: 38px; height: 52px; border-radius: 6px; border: 2px solid #ffe9b0;
+    background: repeating-linear-gradient(45deg, #7a1f4d 0 7px, #5c1439 7px 14px);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; color: #ffd75e;
+    box-shadow: 0 3px 0 rgba(0,0,0,.45); }
+  #lanes { height: 372px; display: flex; gap: 18px; padding: 10px 26px 4px; }
+  .lane { flex: 1; border-radius: 16px; padding: 6px 10px 8px; position: relative;
+    background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(0,0,0,.22));
+    border: 3px solid rgba(255,255,255,.28); transition: border-color .15s, background .15s; }
+  .lane.targetable { border-color: #ffd75e; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,215,94,.20), rgba(0,0,0,.22)); }
+  .lane.clashing { border-color: #fff; box-shadow: 0 0 26px rgba(255,215,94,.85); }
+  .tide { text-align: center; font-size: 19px; font-weight: 900; letter-spacing: 2px; height: 28px; }
+  .tide .bonus { color: #ffd75e; }
+  .slot { height: 132px; display: flex; align-items: center; justify-content: center; }
+  .empty { width: 118px; height: 128px; border: 3px dashed rgba(255,255,255,.4); border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800;
+    color: rgba(255,255,255,.65); text-align: center; letter-spacing: 1px; }
+  .vs { height: 40px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .total { min-width: 74px; text-align: center; font-size: 34px; font-weight: 900; line-height: 1;
+    background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.4); border-radius: 12px; padding: 3px 8px; }
+  .total.win { background: #128a43; border-color: #b6ffd2; }
+  .total.lose { background: #8a1226; border-color: #ffc2cc; }
+  .vslabel { font-size: 17px; font-weight: 900; color: #ffd75e; letter-spacing: 1px; text-align: center; }
+  .vslabel small { display: block; font-size: 12.5px; color: #cfeef7; letter-spacing: .4px; }
+  /* ---- cards ---- */
+  .card { position: relative; border-radius: 13px; border: 3.5px solid #fff8e6; color: #fff;
+    box-shadow: 0 6px 0 rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.25); overflow: hidden; flex: none; }
+  .card .art { position: absolute; inset: 0; opacity: .9; }
+  .card .glyph { position: absolute; left: 0; right: 0; top: 24%; text-align: center;
+    text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .card .power { position: absolute; top: 5px; left: 6px; width: 46px; height: 46px; border-radius: 50%;
+    background: #fff; color: #14202b; font-size: 31px; font-weight: 900; display: flex;
+    align-items: center; justify-content: center; border: 3px solid rgba(0,0,0,.35); z-index: 3; }
+  .card .cost { position: absolute; top: 5px; right: 6px; min-width: 42px; height: 42px; border-radius: 12px;
+    background: #123a8f; color: #bfe0ff; font-size: 24px; font-weight: 900; display: flex; gap: 1px;
+    align-items: center; justify-content: center; border: 3px solid #9fd0ff; z-index: 3; padding: 0 4px; }
+  .card .name { position: absolute; left: 4px; right: 4px; bottom: 34px; text-align: center;
+    font-weight: 900; letter-spacing: .4px; text-shadow: 0 2px 0 rgba(0,0,0,.55); z-index: 2; }
+  .card .suit { position: absolute; left: 0; right: 0; bottom: 15px; text-align: center;
+    font-weight: 900; letter-spacing: 3px; z-index: 2; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  .card .ability { position: absolute; left: 5px; right: 5px; bottom: 2px; text-align: center;
+    font-weight: 800; background: rgba(0,0,0,.45); border-radius: 6px; padding: 1px 2px; z-index: 2; }
+  .card.hand { width: 152px; height: 190px; cursor: pointer; transition: transform .13s; }
+  .card.hand .glyph { font-size: 74px; }
+  .card.hand .name { font-size: 19px; }
+  .card.hand .suit { font-size: 15px; }
+  .card.hand .ability { font-size: 14.5px; }
+  .card.laneCard { width: 124px; height: 128px; }
+  .card.laneCard .glyph { font-size: 52px; top: 21%; }
+  .card.laneCard .power { width: 42px; height: 42px; font-size: 28px; }
+  .card.laneCard .cost { min-width: 36px; height: 36px; font-size: 20px; }
+  .card.laneCard .name { font-size: 15.5px; bottom: 31px; }
+  .card.laneCard .suit { font-size: 12.5px; bottom: 14px; }
+  .card.laneCard .ability { font-size: 12px; }
+  .card.mini { width: 128px; height: 172px; }
+  .card.mini .glyph { font-size: 62px; }
+  .card.mini .name { font-size: 15px; }
+  .card.mini .suit { font-size: 13px; }
+  .card.mini .ability { font-size: 12.5px; }
+  .card.selected { transform: translateY(-13px) scale(1.05); border-color: #ffd75e;
+    box-shadow: 0 0 0 4px #ffd75e, 0 14px 24px rgba(0,0,0,.55); z-index: 5; }
+  .card.unaffordable { filter: grayscale(.75) brightness(.62); }
+  .card.playable:hover { transform: translateY(-12px); }
+  .card .key { position: absolute; bottom: 56px; right: 7px; z-index: 4; background: rgba(0,0,0,.65);
+    border: 2px solid #fff; border-radius: 7px; font-size: 14px; font-weight: 900; padding: 0 6px; }
+  .suit-ember { background: linear-gradient(165deg, #ff9a2e 0%, #f04e12 55%, #a81c05 100%); }
+  .suit-wave  { background: linear-gradient(165deg, #2ed3ff 0%, #1273e0 55%, #0a2f8f 100%); }
+  .suit-leaf  { background: linear-gradient(165deg, #7ee83a 0%, #1da34a 55%, #0a5c2e 100%); }
+  .suit-stone { background: linear-gradient(165deg, #c99aff 0%, #7b3fe0 55%, #3d1478 100%); }
+  #handRow { height: 210px; display: flex; align-items: flex-end; padding: 0 20px 8px; gap: 12px; }
+  #hand { flex: 1; display: flex; justify-content: center; gap: 12px; align-items: flex-end; }
+  .sidebox { width: 196px; flex: none; background: rgba(0,0,0,.48); border: 2px solid rgba(217,164,65,.7);
+    border-radius: 14px; padding: 9px 12px; font-size: 15.5px; font-weight: 700; line-height: 1.42; }
+  .sidebox h3 { font-size: 15px; letter-spacing: 2px; color: #ffd75e; margin-bottom: 3px; }
+  #energy { position: relative; z-index: 25; background: rgba(0,0,0,.55); border-radius: 12px; padding: 2px 10px; font-size: 26px; font-weight: 900; letter-spacing: 1px; }
+  #energy .pip { color: #57c8ff; text-shadow: 0 0 8px rgba(87,200,255,.9); }
+  #energy .pip.off { color: rgba(255,255,255,.25); text-shadow: none; }
+  button { font-family: inherit; cursor: pointer; border-radius: 14px; font-weight: 900; letter-spacing: 1px;
+    border: 3px solid #fff2cf; box-shadow: 0 5px 0 rgba(0,0,0,.5); }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  #endBtn { background: linear-gradient(180deg, #ffb52e, #f07d0a); color: #2b1500; font-size: 24px;
+    padding: 7px 30px; }
+  #endBtn:disabled { filter: grayscale(.8) brightness(.7); cursor: default; }
+  .smallbtn { background: rgba(0,0,0,.55); color: #fff; font-size: 16px; padding: 6px 16px; }
+  #banner { position: absolute; left: 50%; top: 452px; transform: translateX(-50%) rotate(-2deg);
+    background: linear-gradient(180deg, #ffe45e, #ffb52e); color: #4a2400; font-size: 30px; font-weight: 900;
+    letter-spacing: 1px; padding: 6px 30px; border-radius: 14px; border: 4px solid #fff8e6;
+    box-shadow: 0 10px 30px rgba(0,0,0,.55); z-index: 30; display: none; white-space: nowrap; }
+  .floater { position: absolute; z-index: 31; font-size: 44px; font-weight: 900; color: #ffdf5e;
+    text-shadow: 0 3px 0 #7a1c00, 0 6px 14px rgba(0,0,0,.6); animation: floatUp 1.15s ease-out forwards;
+    pointer-events: none; }
+  @keyframes floatUp { from { opacity: 0; transform: translateY(14px) scale(.8); }
+    25% { opacity: 1; } to { opacity: 0; transform: translateY(-56px) scale(1.12); } }
+  .overlay { position: absolute; inset: 0; z-index: 40; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; gap: 14px;
+    background: radial-gradient(900px 560px at 50% 42%, rgba(10,58,86,.88), rgba(3,16,28,.96)); }
+  .overlay.show { display: flex; }
+  .gametitle { font-size: 96px; font-weight: 900; letter-spacing: 2px; line-height: .98;
+    background: linear-gradient(180deg, #ffe98a, #ffb52e 55%, #f04e12);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 5px 0 rgba(0,0,0,.55)); }
+  .subtitle { font-size: 24px; font-weight: 900; letter-spacing: 6px; color: #9fd8e8; }
+  .fan { display: flex; gap: 14px; margin: 4px 0; }
+  .fan .card:nth-child(1) { transform: rotate(-7deg) translateY(8px); }
+  .fan .card:nth-child(2) { transform: rotate(-2deg); }
+  .fan .card:nth-child(3) { transform: rotate(2deg); }
+  .fan .card:nth-child(4) { transform: rotate(7deg) translateY(8px); }
+  .howto { font-size: 21px; font-weight: 700; line-height: 1.5; max-width: 980px; }
+  .howto b { color: #ffd75e; }
+  .bigbtn { background: linear-gradient(180deg, #5ee86a, #149a3c); color: #04240e; font-size: 32px;
+    padding: 13px 58px; border-radius: 18px; }
+  .endtitle { font-size: 104px; font-weight: 900; letter-spacing: 3px; line-height: 1;
+    filter: drop-shadow(0 6px 0 rgba(0,0,0,.55)); }
+  .endtitle.win { color: #ffe45e; }
+  .endtitle.loss { color: #ff5e6e; }
+  .finalscore { font-size: 34px; font-weight: 900; }
+  .finalscore b { color: #ffd75e; font-size: 46px; }
+  .hint { font-size: 16.5px; font-weight: 700; color: #cfeef7; }
+  .noanim * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div class="bar" id="topbar">
+    <div class="who"><small>RIVAL CAPTAIN</small>CAPTAIN BRINE</div>
+    <div class="life" id="oppLife"><span class="heart">&#10084;</span><span id="oppLifeN">30</span></div>
+    <div class="spacer"></div>
+    <div class="pill">ROUND <b id="roundN">1 / 8</b></div>
+    <div class="pill">SCORE <b id="scoreN">0</b></div>
+    <div class="spacer"></div>
+    <div id="oppHand" title="Opponent hand"></div>
+    <div class="pill">DECK <b id="oppDeck">25</b></div>
+  </div>
+
+  <div id="lanes"></div>
+  <div id="banner"></div>
+
+  <div class="bar" id="botbar">
+    <div class="who"><small>THAT'S YOU</small>YOU</div>
+    <div class="life" id="youLife"><span class="heart">&#10084;</span><span id="youLifeN">30</span></div>
+    <div id="energy"></div>
+    <div class="pill">DECK <b id="youDeck">25</b></div>
+    <div class="spacer"></div>
+    <div class="hint" id="hint">Click a card, then a lane &middot; keys 1-5 + Q/W/E &middot; SPACE = clash</div>
+    <button class="smallbtn" id="muteBtn">SOUND ON (M)</button>
+    <button id="endBtn">CLASH! &#9654;</button>
+  </div>
+
+  <div id="handRow">
+    <div class="sidebox"><h3>SUIT WHEEL +2</h3>
+      <span style="color:#ff9a2e">&#9650; EMBER</span> &gt; <span style="color:#7ee83a">&#9670; LEAF</span><br>
+      <span style="color:#7ee83a">&#9670; LEAF</span> &gt; <span style="color:#c99aff">&#11042; STONE</span><br>
+      <span style="color:#c99aff">&#11042; STONE</span> &gt; <span style="color:#2ed3ff">&#9679; WAVE</span><br>
+      <span style="color:#2ed3ff">&#9679; WAVE</span> &gt; <span style="color:#ff9a2e">&#9650; EMBER</span></div>
+    <div id="hand"></div>
+    <div class="sidebox"><h3>BONUSES</h3>
+      Lane tide match <b style="color:#ffd75e">+2</b><br>
+      Kindred pair <b style="color:#ffd75e">+1 each</b><br>
+      Kindred trio <b style="color:#ffd75e">+2 each</b><br>
+      Win a lane: deal the difference!</div>
+  </div>
+
+  <div class="overlay" id="titleScr">
+    <div class="subtitle">ELEMENTAL LANE DUEL</div>
+    <div class="gametitle">TIDE &amp; CINDER</div>
+    <div class="fan" id="titleFan"></div>
+    <div class="howto">Play cards into <b>3 lanes</b> against Captain Brine. Match a lane's <b>tide +2</b>,
+      pair the same suit for a <b>kindred combo</b>, and win lanes to deal damage.
+      First captain to <b>0 life</b> sinks &mdash; or lead after <b>8 rounds</b>.</div>
+    <button class="bigbtn" id="startBtn">START DUEL &#9654;</button>
+    <div class="hint">Mouse: click card, click lane &middot; Keyboard: 1-5 select, Q/W/E play, SPACE clash, R restart, M mute</div>
+  </div>
+
+  <div class="overlay" id="endScr">
+    <div class="endtitle" id="endTitle">VICTORY!</div>
+    <div class="finalscore" id="endScore"></div>
+    <div class="howto" id="endLine"></div>
+    <button class="bigbtn" id="againBtn">DUEL AGAIN (R)</button>
+    <div class="hint">Press R or ENTER to play again &middot; ESC for title</div>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+/* Tide & Cinder — an original elemental lane-duel card game.
+   Deterministic: all shuffling flows from a seeded PRNG (?seed=N). */
+const SUITS = {
+  ember: { label: "EMBER", glyph: "\u25B2", beats: "leaf"  },
+  wave:  { label: "WAVE",  glyph: "\u25CF", beats: "ember" },
+  leaf:  { label: "LEAF",  glyph: "\u25C6", beats: "stone" },
+  stone: { label: "STONE", glyph: "\u2B22", beats: "wave"  }
+};
+const SUIT_KEYS = Object.keys(SUITS);
+/* name, suit, power, cost, ability */
+const POOL = [
+  ["Spark Hound","ember",4,2,""],["Coal Brute","ember",7,4,""],["Cinder Fox","ember",5,3,"draw"],
+  ["Ash Phoenix","ember",9,6,""],["Ember Sprite","ember",3,1,"surge"],["Magma Turtle","ember",6,4,"guard"],
+  ["Flare Dancer","ember",6,3,""],["Pyre Giant","ember",10,7,""],
+  ["Tide Serpent","wave",7,4,""],["Mist Archer","wave",5,3,""],["Foam Sprite","wave",3,1,"draw"],
+  ["Deep Kraken","wave",10,7,""],["Rain Medic","wave",4,2,"mend"],["Current Rider","wave",6,3,"surge"],
+  ["Pearl Guard","wave",6,4,"guard"],["Storm Eel","wave",8,5,""],
+  ["Thorn Stag","leaf",6,3,""],["Moss Golem","leaf",8,5,"guard"],["Pollen Pixie","leaf",3,1,"mend"],
+  ["Bramble Wolf","leaf",5,3,""],["Elder Treant","leaf",9,6,""],["Fern Scout","leaf",4,2,"draw"],
+  ["Vine Dancer","leaf",6,4,"surge"],["Bloom Queen","leaf",8,5,"mend"],
+  ["Granite Ram","stone",7,4,""],["Crystal Bat","stone",4,2,"draw"],["Obsidian Knight","stone",8,5,"guard"],
+  ["Pebble Imp","stone",3,1,"surge"],["Mountain Ox","stone",9,6,""],["Rune Smith","stone",5,3,"mend"],
+  ["Basalt Crab","stone",6,4,"guard"],["Diamond Mole","stone",5,2,""]
+];
+const ABILITY_TEXT = { "": "—", draw: "Draw 1 card", mend: "Mend +3 \u2764",
+  guard: "Guard: block 3", surge: "Surge +1 \u26A1" };
+const MAX_ROUND = 8, START_LIFE = 30;
+
+const params = new URLSearchParams(location.search);
+let seed = (parseInt(params.get("seed") || "7", 10) >>> 0) || 7;
+const shot = params.get("shot") || "";
+function rng() { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+function shuffled(a) { a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+let G = null;
+function makeDeck() {
+  const cards = POOL.map((p, i) => ({ id: i, name: p[0], suit: p[1], power: p[2], cost: p[3], ability: p[4] }));
+  return shuffled(cards.concat(cards.slice(0, 8).map(c => ({ ...c, id: c.id + 100 }))));
+}
+function newGame() {
+  G = { state: "play", round: 1, youLife: START_LIFE, oppLife: START_LIFE, score: 0,
+    youDeck: makeDeck(), oppDeck: makeDeck(), youHand: [], oppHand: [],
+    lanes: [null, null, null], oppLanes: [null, null, null],
+    tides: [], energy: 0, maxEnergy: 0, oppEnergy: 0, selected: -1, busy: false,
+    youGuard: 0, oppGuard: 0, clashLane: -1, lastResult: "" };
+  draw(G.youHand, G.youDeck, 5); draw(G.oppHand, G.oppDeck, 5);
+  startRound();
+}
+function draw(hand, deck, n) { while (n-- > 0 && deck.length && hand.length < 7) hand.push(deck.pop()); }
+function startRound() {
+  G.lanes = [null, null, null]; G.oppLanes = [null, null, null];
+  G.youGuard = 0; G.oppGuard = 0; G.selected = -1; G.clashLane = -1; G.busy = false;
+  G.tides = shuffled(SUIT_KEYS).slice(0, 3);
+  G.maxEnergy = Math.min(3 + G.round, 8); G.energy = G.maxEnergy;
+  G.oppEnergy = Math.max(3, G.maxEnergy - 1); /* Brine counters with full information, so he gets 1 less energy */
+  draw(G.youHand, G.youDeck, Math.max(0, 5 - G.youHand.length));
+  draw(G.oppHand, G.oppDeck, Math.max(0, 5 - G.oppHand.length));
+  G.state = "play";
+}
+
+/* ---- scoring of a lane ---- */
+function laneTotal(mine, theirs, tide, kin) {
+  if (!mine) return { total: 0, notes: "" };
+  let total = mine.power; const notes = [String(mine.power)];
+  if (mine.suit === tide) { total += 2; notes.push("+2 tide"); }
+  if (theirs && SUITS[mine.suit].beats === theirs.suit) { total += 2; notes.push("+2 wheel"); }
+  const sameSuit = kin; /* applied by caller only to matching-suit cards */
+  if (sameSuit) { total += sameSuit; notes.push("+" + sameSuit + " kin"); }
+  return { total, notes: notes.join(" ") };
+}
+function kinFor(cards, card) {
+  if (!card) return 0;
+  const n = cards.filter(c => c && c.suit === card.suit).length;
+  return n >= 3 ? 2 : n === 2 ? 1 : 0;
+}
+function laneTotals(i) {
+  const y = laneTotal(G.lanes[i], G.oppLanes[i], G.tides[i], kinFor(G.lanes, G.lanes[i]));
+  const o = laneTotal(G.oppLanes[i], G.lanes[i], G.tides[i], kinFor(G.oppLanes, G.oppLanes[i]));
+  return { you: y, opp: o };
+}
+
+/* ---- audio: tiny oscillator blips, no files ---- */
+let audioCtx = null, muted = false;
+function beep(freq, dur, type) {
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "triangle"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* muted-safe */ }
+}
+
+/* ---- rendering ---- */
+const $ = id => document.getElementById(id);
+function cardHTML(c, cls, key) {
+  const s = SUITS[c.suit];
+  return `<div class="card ${cls} suit-${c.suit}" data-card="${c.id}">
+    <div class="power">${c.power}</div>
+    <div class="cost">${c.cost}\u26A1</div>
+    <div class="glyph">${s.glyph}</div>
+    <div class="name">${c.name}</div>
+    <div class="suit">${s.glyph} ${s.label}</div>
+    <div class="ability">${ABILITY_TEXT[c.ability]}</div>
+    ${key ? `<div class="key">${key}</div>` : ""}</div>`;
+}
+function render() {
+  $("oppLifeN").textContent = Math.max(0, G.oppLife);
+  $("youLifeN").textContent = Math.max(0, G.youLife);
+  $("oppLife").classList.toggle("low", G.oppLife <= 8);
+  $("youLife").classList.toggle("low", G.youLife <= 8);
+  $("roundN").textContent = Math.min(G.round, MAX_ROUND) + " / " + MAX_ROUND;
+  $("scoreN").textContent = G.score;
+  $("oppDeck").textContent = G.oppDeck.length;
+  $("youDeck").textContent = G.youDeck.length;
+  $("oppHand").innerHTML = G.oppHand.map(() => `<div class="back">\u2693</div>`).join("");
+  let pips = "";
+  for (let i = 0; i < G.maxEnergy; i++)
+    pips += `<span class="pip${i < G.energy ? "" : " off"}">\u26A1</span>`;
+  $("energy").innerHTML = pips + ` <span style="font-size:19px">${G.energy}/${G.maxEnergy}</span>`;
+
+  $("lanes").innerHTML = G.tides.map((tide, i) => {
+    const t = laneTotals(i), s = SUITS[tide];
+    const targetable = G.state === "play" && !G.busy && G.selected >= 0 && !G.lanes[i] &&
+      G.youHand[G.selected] && G.youHand[G.selected].cost <= G.energy;
+    const yc = t.you.total > t.opp.total ? "win" : t.you.total < t.opp.total ? "lose" : "";
+    const oc = t.opp.total > t.you.total ? "win" : t.opp.total < t.you.total ? "lose" : "";
+    return `<div class="lane${targetable ? " targetable" : ""}${G.clashLane === i ? " clashing" : ""}" data-lane="${i}">
+      <div class="tide" style="color:${{ember:"#ff9a2e",wave:"#2ed3ff",leaf:"#7ee83a",stone:"#c99aff"}[tide]}">
+        ${s.glyph} ${s.label} TIDE <span class="bonus">+2</span></div>
+      <div class="slot">${G.oppLanes[i] ? cardHTML(G.oppLanes[i], "laneCard")
+        : `<div class="empty">BRINE'S<br>LANE ${"QWE"[i]}</div>`}</div>
+      <div class="vs"><div class="total ${oc}">${t.opp.total}</div>
+        <div class="vslabel">VS<small>${t.opp.notes || "—"} &nbsp;|&nbsp; ${t.you.notes || "—"}</small></div>
+        <div class="total ${yc}">${t.you.total}</div></div>
+      <div class="slot">${G.lanes[i] ? cardHTML(G.lanes[i], "laneCard")
+        : `<div class="empty">YOUR LANE<br>${"QWE"[i]}</div>`}</div></div>`;
+  }).join("");
+
+  $("hand").innerHTML = G.youHand.map((c, i) => {
+    const afford = c.cost <= G.energy && G.state === "play" && !G.busy;
+    return `<div data-hand="${i}">${cardHTML(c,
+      "hand" + (i === G.selected ? " selected" : "") + (afford ? " playable" : " unaffordable"),
+      String(i + 1))}</div>`;
+  }).join("") || `<div class="hint" style="font-size:22px">Hand empty — press CLASH!</div>`;
+
+  $("endBtn").disabled = !(G.state === "play" && !G.busy);
+  document.querySelectorAll("[data-hand]").forEach(el =>
+    el.addEventListener("click", () => selectCard(+el.dataset.hand)));
+  document.querySelectorAll(".lane").forEach(el =>
+    el.addEventListener("click", () => laneClicked(+el.dataset.lane)));
+}
+function banner(text, ms) {
+  const b = $("banner"); b.textContent = text; b.style.display = "block";
+  if (ms) setTimeout(() => { b.style.display = "none"; }, ms);
+}
+function floater(text, x, y) {
+  const f = document.createElement("div"); f.className = "floater"; f.textContent = text;
+  f.style.left = x + "px"; f.style.top = y + "px"; $("stage").appendChild(f);
+  setTimeout(() => f.remove(), 1200);
+}
+
+/* ---- actions ---- */
+function selectCard(i) {
+  if (G.state !== "play" || G.busy || !G.youHand[i]) return;
+  G.selected = G.selected === i ? -1 : i;
+  beep(G.selected >= 0 ? 660 : 440, 0.07); render();
+}
+function laneClicked(i) {
+  if (G.state !== "play" || G.busy) return;
+  if (G.lanes[i]) { /* take your card back */
+    const c = G.lanes[i]; G.lanes[i] = null; G.energy += c.cost; G.youHand.push(c);
+    beep(392, 0.08); render(); return;
+  }
+  if (G.selected >= 0) playCard(G.selected, i);
+}
+function playCard(handIdx, lane) {
+  const c = G.youHand[handIdx];
+  if (!c || G.lanes[lane] || c.cost > G.energy || G.state !== "play" || G.busy) return false;
+  G.youHand.splice(handIdx, 1); G.lanes[lane] = c; G.energy -= c.cost; G.selected = -1;
+  applyAbility(c, true);
+  beep(523 + c.power * 30, 0.1);
+  const kin = kinFor(G.lanes, c);
+  if (kin) banner(`KINDRED COMBO! ${SUITS[c.suit].label} +${kin} EACH`, 1400);
+  render(); return true;
+}
+function applyAbility(c, isYou) {
+  if (c.ability === "draw") draw(isYou ? G.youHand : G.oppHand, isYou ? G.youDeck : G.oppDeck, 1);
+  else if (c.ability === "mend") { if (isYou) G.youLife = Math.min(START_LIFE, G.youLife + 3);
+    else G.oppLife = Math.min(START_LIFE, G.oppLife + 3); }
+  else if (c.ability === "guard") { if (isYou) G.youGuard += 3; else G.oppGuard += 3; }
+  else if (c.ability === "surge") { if (isYou) G.energy += 1; else G.oppEnergy += 1; }
+}
+/* Captain Brine: greedy — best lane swing per energy, tide-aware. */
+function aiPlay() {
+  let moved = true;
+  while (moved) {
+    moved = false;
+    let best = null;
+    G.oppHand.forEach((c, hi) => {
+      if (c.cost > G.oppEnergy) return;
+      for (let lane = 0; lane < 3; lane++) {
+        if (G.oppLanes[lane]) continue;
+        const trial = G.oppLanes.slice(); trial[lane] = c;
+        const mine = laneTotal(c, G.lanes[lane], G.tides[lane], kinFor(trial, c)).total;
+        const yours = laneTotal(G.lanes[lane], c, G.tides[lane], kinFor(G.lanes, G.lanes[lane])).total;
+        const value = (mine - yours) * 2 + mine - c.cost * 1.6 + (c.ability ? 1.5 : 0);
+        if (!best || value > best.value) best = { hi, lane, value };
+      }
+    });
+    if (best) { /* always contest a lane rather than eat full damage */
+      const c = G.oppHand.splice(best.hi, 1)[0];
+      G.oppLanes[best.lane] = c; G.oppEnergy -= c.cost; applyAbility(c, false);
+      moved = true;
+    }
+  }
+}
+function endTurn() {
+  if (G.state !== "play" || G.busy) return;
+  G.busy = true; G.selected = -1; render();
+  banner("CAPTAIN BRINE PLAYS\u2026", 650); beep(330, 0.12);
+  setTimeout(() => { aiPlay(); render(); setTimeout(clash, 650); }, 700);
+}
+function clash() {
+  G.state = "clash";
+  let lane = 0;
+  const step = () => {
+    if (lane >= 3) { G.clashLane = -1; render(); return finishRound(); }
+    G.clashLane = lane; render();
+    const t = laneTotals(lane), diff = t.you.total - t.opp.total;
+    const x = 300 + lane * 330;
+    if (diff > 0) {
+      const dmg = Math.max(0, diff - G.oppGuard); G.oppGuard = Math.max(0, G.oppGuard - diff);
+      G.oppLife -= dmg; G.score += dmg;
+      floater("-" + dmg + " \u2764", x, 120); beep(880, 0.14, "square");
+    } else if (diff < 0) {
+      const dmg = Math.max(0, -diff - G.youGuard); G.youGuard = Math.max(0, G.youGuard + diff);
+      G.youLife -= dmg;
+      floater("-" + dmg + " \u2764", x, 470); beep(196, 0.16, "square");
+    } else { floater("TIED", x, 300); beep(440, 0.1); }
+    lane++; render(); setTimeout(step, 780);
+  };
+  step();
+}
+function finishRound() {
+  if (G.youLife <= 0 || G.oppLife <= 0 || G.round >= MAX_ROUND) return endGame();
+  G.round++; startRound(); banner("ROUND " + G.round + " — NEW TIDES!", 1200);
+  beep(587, 0.12); render();
+}
+function endGame() {
+  const win = G.oppLife <= 0 || (G.youLife > 0 && (G.youLife > G.oppLife ||
+    (G.youLife === G.oppLife && G.score >= 20)));
+  G.state = win ? "win" : "loss";
+  $("endTitle").textContent = win ? "VICTORY!" : "DEFEAT";
+  $("endTitle").className = "endtitle " + (win ? "win" : "loss");
+  $("endScore").innerHTML =
+    `YOU <b>${Math.max(0, G.youLife)} \u2764</b> &nbsp;vs&nbsp; BRINE <b>${Math.max(0, G.oppLife)} \u2764</b>` +
+    `<br>FINAL SCORE <b>${G.score}</b> &middot; ${Math.min(G.round, MAX_ROUND)} ROUNDS`;
+  $("endLine").textContent = win
+    ? "Captain Brine's sails fold. The tide — and the cinder — are yours."
+    : "Brine keeps the harbour this time. Shuffle up and take it back.";
+  $("endScr").classList.add("show");
+  beep(win ? 1046 : 165, 0.35, "triangle"); render();
+}
+function showTitle() {
+  G.state = "title"; $("endScr").classList.remove("show"); $("titleScr").classList.add("show"); render();
+}
+function startDuel() {
+  $("titleScr").classList.remove("show"); $("endScr").classList.remove("show");
+  newGame(); banner("ROUND 1 — PLAY YOUR CARDS!", 1300); beep(784, 0.12); render();
+}
+
+/* ---- staged screenshot states (real game states, deterministic) ---- */
+function byName(n) { const p = POOL.find(q => q[0] === n);
+  return { id: POOL.indexOf(p), name: p[0], suit: p[1], power: p[2], cost: p[3], ability: p[4] }; }
+function stageCover() {
+  newGame();
+  G.round = 4; G.youLife = 24; G.oppLife = 17; G.score = 13;
+  G.tides = ["ember", "wave", "leaf"];
+  G.lanes = [byName("Coal Brute"), byName("Flare Dancer"), null];
+  G.oppLanes = [byName("Thorn Stag"), byName("Tide Serpent"), byName("Granite Ram")];
+  G.youHand = [byName("Storm Eel"), byName("Elder Treant"), byName("Spark Hound"), byName("Rain Medic"), byName("Pebble Imp")];
+  G.youDeck = G.youDeck.slice(0, 18); G.oppDeck = G.oppDeck.slice(0, 21);
+  G.oppHand = G.oppHand.slice(0, 4);
+  G.maxEnergy = 7; G.energy = 5; G.selected = 0; G.state = "play";
+  banner("KINDRED COMBO +1 EACH", 0);
+  render();
+}
+function stageEnd(win) {
+  stageCover(); $("banner").style.display = "none";
+  G.round = 7; G.score = win ? 34 : 19;
+  G.youLife = win ? 18 : 0; G.oppLife = win ? 0 : 21; G.selected = -1;
+  endGame();
+}
+
+/* ---- input ---- */
+$("startBtn").addEventListener("click", startDuel);
+$("againBtn").addEventListener("click", startDuel);
+$("endBtn").addEventListener("click", endTurn);
+$("muteBtn").addEventListener("click", () => { muted = !muted;
+  $("muteBtn").textContent = muted ? "SOUND OFF (M)" : "SOUND ON (M)"; });
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "m") { $("muteBtn").click(); return; }
+  if (G.state === "title") { if (k === "enter" || k === " ") startDuel(); return; }
+  if (G.state === "win" || G.state === "loss") {
+    if (k === "r" || k === "enter") startDuel();
+    else if (k === "escape") showTitle();
+    return;
+  }
+  if (G.state !== "play" || G.busy) return;
+  if (k >= "1" && k <= "5") selectCard(+k - 1);
+  else if (k === "arrowright") selectCard(Math.min(G.youHand.length - 1, G.selected + 1));
+  else if (k === "arrowleft") selectCard(Math.max(0, G.selected - 1));
+  else if (k === "q" || k === "w" || k === "e") {
+    if (G.selected >= 0) playCard(G.selected, "qwe".indexOf(k));
+  }
+  else if (k === "enter" && G.selected >= 0) {
+    const lane = G.lanes.findIndex(l => !l); if (lane >= 0) playCard(G.selected, lane);
+  }
+  else if (k === " " || k === "c") { e.preventDefault(); endTurn(); }
+  else if (k === "r") startDuel();
+  else if (k === "escape") { G.selected = -1; render(); }
+});
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  $("stage").style.transform = `scale(${s})`;
+}
+addEventListener("resize", fit);
+
+/* title fan: one hero card per suit */
+$("titleFan").innerHTML = ["Ash Phoenix", "Deep Kraken", "Elder Treant", "Obsidian Knight"]
+  .map(n => cardHTML(byName(n), "mini")).join("");
+
+newGame(); fit();
+if (shot) document.body.classList.add("noanim");
+if (shot === "cover" || shot === "play") stageCover();
+else if (shot === "win") stageEnd(true);
+else if (shot === "loss") stageEnd(false);
+else showTitle();
+
+window.__tide = { get game() { return G; }, startDuel, playCard, selectCard, endTurn, laneTotals };
+</script>
+</body>
+</html>
